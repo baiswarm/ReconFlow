@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reconflow"
+version = "0.1.0"
+description = "ReconFlow – Authorized Attack-Surface Reconnaissance Pipeline"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["streamlit>=1.46"]
+
+[project.optional-dependencies]
+test = ["pytest>=7.0"]
+
+[project.scripts]
+reconflow = "reconflow.cli:main"
+
+[tool.setuptools]
+packages = ["reconflow"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

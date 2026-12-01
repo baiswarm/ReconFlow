@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -19,7 +20,10 @@ if str(ROOT) not in sys.path:
 from reconflow import ETHICAL_WARNING, PROJECT_NAME  # noqa: E402
 from reconflow.cli import run_demo  # noqa: E402
 
-REPORTS_DIR = ROOT / "reports"
+# RECONFLOW_REPORTS_DIR lets tests point the dashboard at another folder.
+REPORTS_DIR = Path(os.environ.get("RECONFLOW_REPORTS_DIR") or ROOT / "reports")
+FINDING_COLUMNS = ["severity", "title", "host", "template_id", "matched_at", "evidence",
+                   "description", "remediation", "source"]
 MODE_BADGES = {"passive": "🟢 PASSIVE", "discovery": "🟠 DISCOVERY", "active": "🔴 ACTIVE"}
 
 
@@ -36,6 +40,11 @@ def show_table(title: str, rows: list[dict], empty_text: str) -> None:
         st.dataframe(rows, width="stretch", hide_index=True)
     else:
         st.caption(empty_text)
+
+
+def nuclei_finding_rows(findings: list[dict]) -> list[dict]:
+    """Findings from a real Nuclei scan, with every column present and in a fixed order."""
+    return [{col: f.get(col, "") for col in FINDING_COLUMNS} for f in findings]
 
 
 st.set_page_config(page_title="ReconFlow", page_icon="🛰️", layout="wide")
@@ -89,7 +98,16 @@ techs = data.get("technologies", [])
 st.write(", ".join(techs) if techs else "Not collected in passive mode.")
 
 show_table("Open ports", data.get("open_ports", []), "Only collected in active mode.")
-show_table("Findings", data.get("findings", []), "Only collected in active mode.")
+findings = data.get("findings", [])
+if any("template_id" in f for f in findings):        # real Nuclei findings (sample findings have no template ID)
+    counts = summary.get("findings_by_severity", {})
+    st.subheader("Findings")
+    st.caption("Nuclei safe templates · " + " · ".join(f"{sev}: {n}" for sev, n in counts.items() if n))
+    st.dataframe(nuclei_finding_rows(findings), width="stretch", hide_index=True)
+elif data.get("data_source") == "tools" and mode == "active":
+    show_table("Findings", findings, "Nuclei safe templates matched nothing. This does not mean there are no issues.")
+else:
+    show_table("Findings", findings, "Only collected in active mode.")
 
 if data.get("warnings"):
     with st.expander(f"Warnings ({len(data['warnings'])})"):
